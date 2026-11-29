@@ -163,7 +163,9 @@ export async function startRuntime({ theme, themeUrl, interval = 300, record = t
       // base first, then breakpoints in ascending order, then dark (Tailwind's output order)
       const entries = cls.flatMap((c) => dynamic.get(c)).filter((r) => mediaOk(r.media, w) && (!r.dark || dark));
       entries.sort((a, b) => (a.media ? 1 : 0) - (b.media ? 1 : 0) || (a.media?.px || 0) - (b.media?.px || 0) || (a.dark ? 1 : 0) - (b.dark ? 1 : 0));
-      for (const r of entries) for (const [p, v] of r.decls) want[p] = v;
+      // runtime classes come from the live DOM, which may hold app data: never set script-binding properties
+      // (also dropped by the translator) and never fetch url() resources from a class seen only at runtime
+      for (const r of entries) for (const [p, v] of r.decls) if (!/^(aspect|prototype|behavior)$/i.test(p) && !/url\(/i.test(v)) want[p] = v;
     }
     const before = applied.get(el) || new Set();
     if (!cls.length && !before.size) return;

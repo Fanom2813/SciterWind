@@ -395,3 +395,9 @@ test("truncate / line-clamp-1 keep one line of height (centred in a fixed-height
   assert.match(out, /\.line-clamp-1 \{[^}]*min-height: max-content;/);
   assert.match(out, /> \[data-slot="v"\] \{[^}]*min-height: max-content;/);
 });
+
+test("arbitrary properties that bind script (aspect/prototype/behavior) are never emitted", async () => {
+  const out = await css("[prototype:Evil_url(evil.js)]", "[aspect:Evil]", "[behavior:edit]", "[color:red]");
+  assert.doesNotMatch(out, /prototype:|aspect:|behavior:/);
+  has(out, "color: red");
+});

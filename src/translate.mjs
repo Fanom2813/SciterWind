@@ -249,6 +249,8 @@ function percentToNumber(v) { const m = /^(-?[\d.]+)%$/.exec(v.trim()); return m
 // ---------------------------------------------------------------------------------------------
 // Declarations
 
+const SCRIPT_PROPS = /^(aspect|prototype|behavior)$/i;
+
 function translateDecls(rule, ctx, notes) {
   lineClamp(rule, notes);
   transitionRule(rule, ctx, notes);
@@ -261,6 +263,10 @@ function translateDecls(rule, ctx, notes) {
     if (d.type !== "decl") continue;
     let { prop, value } = d;
     const important = d.important;
+    // Sciter properties that bind script (aspect/prototype run functions or load a script file; behavior attaches
+    // native controllers). No Tailwind utility emits them; an arbitrary-property class such as
+    // [prototype:X_url(x.js)] would otherwise turn a class name into code (runtime mode reads class names from the DOM).
+    if (SCRIPT_PROPS.test(prop)) { notes.push(`drop:${prop} binds script; never emitted from a class`); d.remove(); continue; }
 
     if (prop.startsWith("--tw-")) {
       if (LIVE_VARS.has(prop)) {
