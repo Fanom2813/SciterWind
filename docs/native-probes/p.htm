@@ -1,0 +1,10 @@
+<html><head><style>
+html{background:#fff} body{margin:10px;font:14px system-ui;flow:horizontal-wrap}
+.b{size:150px;margin:8px;position:relative;background:linear-gradient(90deg,red 0%,red 50%,blue 50%,blue 100%)}
+#f{filter:blur(6px)} #g{filter:grayscale(1)} #ds{background:none} #ds>div{size:60px;margin:30px;background:gold;filter:drop-shadow(10px 10px 6px black)}
+#bd>div{position:absolute;left:25px;top:25px;size:100px;backdrop-filter:blur(10px);background:rgba(255,255,255,0.2)}
+@set card { :root{ background:lime; } }
+#s{style-set:card}
+</style></head><body>
+<div class="b" id="f">blur</div><div class="b" id="g">gray</div><div class="b" id="ds"><div></div></div><div class="b" id="bd"><div>backdrop</div></div><div class="b" id="s">styleset</div>
+</body></html>

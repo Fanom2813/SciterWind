@@ -1,0 +1,18 @@
+<html><head><style>
+html{background:#fff} body{margin:10px;font:14px system-ui;flow:horizontal-wrap}
+.b{size:110px;margin:8px;background:#e33;color:#fff}
+.w{background:none}.w>div{size:50px;margin:20px;background:gold}
+#d1>div{filter:drop-shadow(10px,10px,6px,#000)}
+#br{filter:brightness(0.5)} #op{filter:opacity(0.3)} #in{filter:invert(1)} #mf{filter:grayscale(1) blur(3px)}
+#vf{--b:6px; filter:blur(var(--b))}
+#vl{behavior:virtual-list;overflow-y:scroll;height:110px;width:160px;border:1px solid #000;background:#fff;color:#000}
+#sw{behavior:check;size:60px 30px;background:#999;} #sw:checked{background:green}
+</style></head><body>
+<div class="b w" id="d1"><div></div></div><div class="b" id="br">bright</div><div class="b" id="op">op</div><div class="b" id="in">inv</div><div class="b" id="mf">multi</div><div class="b" id="vf">var</div>
+<div id="vl"></div><button id="sw"></button><div id="rt" class="b">runtime</div>
+<script type="module">
+const vl=document.$("#vl");
+vl.on("contentrequired",e=>{const {length,start,where}=e.data; const s=start||0; if(where==0) vl.innerHTML=""; for(let i=0;i<length;i++) vl.append(<div>row {s+i}</div>); e.data={morebefore:s,moreafter:10000-s-length}; return true;});
+try{vl.vlist.navigateTo(0)}catch(e){console.log(""+e)}
+try{const set=CSS.set`:root{background:purple}`; document.$("#rt").attributes.styleset=set; }catch(e){console.log("set "+e)}
+</script></body></html>

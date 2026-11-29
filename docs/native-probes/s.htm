@@ -1,0 +1,28 @@
+<html><head><style>
+html{background:#fff} body{margin:8px;font:13px system-ui;flow:horizontal-wrap}
+.c{width:180px;height:100px;margin:4px;border:1px solid #999;overflow:hidden;position:relative}
+#lc{width:*;overflow-y:hidden;text-overflow:ellipsis;line-height:1.4em;max-height:2.8em}
+picture{width:170px;height:60px;border:1px solid red;foreground-size:cover}
+#ar{width:160px;height:width(50%);background:green}
+#fl{flow:grid(1 1 1, 2 3 4);width:*;height:*;border-spacing:4px}#fl>i{width:*;height:*;background:#ccc}
+#pa{background:#eee} 
+progress{appearance:none;width:160px;background:#ddd}progress::marker{background:violet}
+input[type=checkbox]{appearance:none;behavior:check;size:20px;border:2px solid #000;border-radius:5px;background:#fff;margin:4px}
+input[type=checkbox]:checked{background:#000}
+input.sl{width:160px}
+#sc{overflow-y:scroll;height:100px;width:*;vertical-scrollbar:thin}
+@set thin { .base{width:6px;background:#eee} .slider{background:#f0a;border-radius:3px} .base:disabled{} .prev,.next{display:none} .page-prev,.page-next{background:transparent} }
+[tip]{aspect:Tip url(asp.js);}
+</style></head><body>
+<div class="c"><p id="lc">Pretty long text, it is here just to show multi line ellipsis when the text overflows the container and keeps going on and on.</p></div>
+<div class="c"><picture src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><circle cx='20' cy='20' r='20' fill='purple'/></svg>"></picture></div>
+<div class="c"><div id="ar">height:width(50%)</div></div>
+<div class="c"><div id="fl"><i>span3</i><i>2</i><i>3</i><i>4</i></div></div>
+<div class="c" id="pa">painted</div>
+<form class="c" id="fm"><progress value="0.6"></progress><input type="checkbox" name="ok" checked><br><input class="sl" type="hslider" name="vol" min="0" max="100" value="30"></form>
+<div class="c"><div id="sc"><p>a</p><p>b</p><p>c</p><p>d</p><p>e</p><p>f</p></div></div>
+<div class="c" tip>aspect</div>
+<div class="c" id="an">animate</div>
+<script type="module">
+const p=document.$("#pa"); p.paintForeground=function(g){ try{g.strokeStyle="#d00"; g.lineWidth=3; g.beginPath(); g.moveTo(10,80); g.lineTo(60,30); g.lineTo(110,60); g.lineTo(170,20); g.stroke();}catch(e){console.log("paint "+e)} return true;}; p.requestPaint();
+</script></body></html>

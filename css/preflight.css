@@ -1,0 +1,57 @@
+/* SciterWind preflight: Tailwind v4's preflight ported to Sciter.
+   Differences from Tailwind's file (engine-verified):
+   - no ::before/::after in the reset: any rule matching them makes Sciter generate the pseudo boxes
+     (empty rows, phantom grid cells), even without `content`;
+   - `border-width: 0; border-style: solid` instead of `border: 0 solid` (Sciter draws a border for the shorthand);
+   - Sciter's native buttons/inputs paint with background images, so those are reset too;
+   - web-only parts (::placeholder, ::file-selector-button, vendor-prefixed hacks) are left out. */
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-style: solid;
+  }
+  html, :host {
+    font-size: 16px; /* Sciter's default root size is the system font (~10pt); Tailwind's rem scale assumes 16px */
+    line-height: 1.5;
+    tab-size: 4;
+    font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif);
+  }
+  hr { height: 0; color: inherit; border-top-width: 1px; }
+  h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
+  /* Sciter: an `a { text-decoration: inherit }` rule beats the more specific .underline (engine-verified); `none` does not */
+  a { color: inherit; text-decoration-line: none; }
+  b, strong { font-weight: bolder; }
+  code, kbd, samp, pre { font-family: var(--default-mono-font-family, ui-monospace, monospace); font-size: 1em; }
+  small { font-size: 80%; }
+  sub, sup { font-size: 75%; line-height: 0; position: relative; vertical-align: baseline; }
+  table { text-indent: 0; border-color: inherit; border-collapse: collapse; }
+  ol, ul, menu { list-style: none; }
+  img, svg, video, canvas, audio, iframe, embed, object { display: block; vertical-align: middle; }
+  img, video { max-width: 100%; height: auto; }
+  button, input, select, optgroup, textarea {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    border-radius: 0;
+    background-color: transparent;
+    background-image: none;
+    opacity: 1;
+  }
+  button { text-align: center; }
+  /* Sciter's built-in control style-sets fix the height (button: 1.4em), which squashes Tailwind
+     padding under border-box. Author rules beat built-in sets, so reset height here; utilities
+     such as h-10 still override it. */
+  button, input, select, textarea { height: auto; line-height: inherit; }
+  button, [role="button"] { cursor: pointer; }
+  textarea { resize: vertical; }
+  [hidden] { display: none; }
+  /* Sciter does not paint borders on <tr>; cells inherit the row's top/bottom border instead (engine-verified),
+     so tr.border-b and [&_tr]:border-b work. Cell utilities still override. */
+  td, th {
+    border-top-width: inherit; border-top-style: inherit; border-top-color: inherit;
+    border-bottom-width: inherit; border-bottom-style: inherit; border-bottom-color: inherit;
+  }
+}

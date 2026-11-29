@@ -1,0 +1,6 @@
+node_modules/
+.DS_Store
+dist/
+.sciterwind/dev.json
+runtime/.jit-bundle.js
+docs/coverage.json

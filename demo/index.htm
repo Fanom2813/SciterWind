@@ -1,0 +1,132 @@
+<html window-width="1100" window-height="760">
+<head>
+  <title>SciterWind demo</title>
+  <link rel="stylesheet" href="tw.css">
+  <style>html, body { margin: 0; }</style>
+</head>
+<body class="bg-page text-ink font-sans antialiased">
+  <div class="flex h-screen">
+    <aside class="w-60 bg-surface border-r border-line p-4 flex flex-col gap-1">
+      <div class="flex items-center gap-2 px-2 py-3 mb-4">
+        <div class="size-8 rounded-lg bg-primary"></div>
+        <span class="text-lg font-semibold tracking-tight">Acme Desk</span>
+      </div>
+      <a class="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium bg-primary/10 text-primary">Dashboard</a>
+      <a class="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-ink-muted hover:bg-primary/5 hover:text-ink">Projects</a>
+      <a class="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-ink-muted hover:bg-primary/5 hover:text-ink">Team</a>
+      <a class="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-ink-muted hover:bg-primary/5 hover:text-ink">Reports</a>
+      <div class="flex-1"></div>
+      <div class="rounded-card border border-line p-3 text-xs text-ink-muted">
+        <p class="font-medium text-ink mb-1">Theme</p>
+        <div class="flex gap-2 mt-2">
+          <button id="t-indigo" class="size-6 rounded-full bg-indigo-600 ring-2 ring-offset-2 ring-indigo-600"></button>
+          <button id="t-emerald" class="size-6 rounded-full bg-emerald-600"></button>
+          <button id="t-rose" class="size-6 rounded-full bg-rose-600"></button>
+          <button id="t-dark" class="ml-auto rounded-md border border-line px-2 text-xs hover:bg-primary/5">Dark</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="flex-1 overflow-y-auto">
+      <header class="flex items-center justify-between px-8 py-5 border-b border-line bg-surface">
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight">Dashboard</h1>
+          <p class="text-sm text-ink-muted mt-1">Welcome back, here is what happened this week.</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <input class="w-64 rounded-md border border-line bg-page px-3 py-2 text-sm focus:border-primary" placeholder="Search…">
+          <button id="new" class="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm hover:opacity-90 active:scale-95 transition">New project</button>
+        </div>
+      </header>
+
+      <section class="p-8 space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="rounded-card bg-surface border border-line p-5 shadow-sm">
+            <p class="text-sm text-ink-muted">Revenue</p>
+            <p class="text-3xl font-bold mt-2">$48,210</p>
+            <p class="text-xs font-medium text-emerald-600 mt-2">+12.5% from last week</p>
+          </div>
+          <div class="rounded-card bg-surface border border-line p-5 shadow-sm">
+            <p class="text-sm text-ink-muted">Active users</p>
+            <p class="text-3xl font-bold mt-2">2,431</p>
+            <p class="text-xs font-medium text-emerald-600 mt-2">+4.1%</p>
+          </div>
+          <div class="rounded-card bg-surface border border-line p-5 shadow-sm">
+            <p class="text-sm text-ink-muted">Open tickets</p>
+            <p class="text-3xl font-bold mt-2">87</p>
+            <p class="text-xs font-medium text-rose-600 mt-2">+9 since yesterday</p>
+          </div>
+          <div class="rounded-card bg-linear-to-br from-primary to-violet-500 p-5 shadow-md text-white">
+            <p class="text-sm text-white/80">Conversion</p>
+            <p class="text-3xl font-bold mt-2">3.8%</p>
+            <p class="text-xs mt-2 text-white/70">Goal 4.0%</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="lg:col-span-2 rounded-card bg-surface border border-line shadow-sm">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-line">
+              <h2 class="font-semibold">Recent projects</h2>
+              <a class="text-sm font-medium text-primary hover:underline">View all</a>
+            </div>
+            <div class="divide-y divide-line">
+              <div class="flex items-center gap-4 px-5 py-3 hover:bg-page">
+                <div class="size-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-sm font-semibold">AW</div>
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm font-medium truncate">Website redesign</p>
+                  <p class="text-xs text-ink-muted">Updated 2 hours ago</p>
+                </div>
+                <span class="rounded-full bg-emerald-100 text-emerald-700 px-2.5 py-0.5 text-xs font-medium">On track</span>
+              </div>
+              <div class="flex items-center gap-4 px-5 py-3 hover:bg-page">
+                <div class="size-9 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-sm font-semibold">MB</div>
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm font-medium truncate">Mobile banking app with a very long project name that should truncate</p>
+                  <p class="text-xs text-ink-muted">Updated yesterday</p>
+                </div>
+                <span class="rounded-full bg-amber-100 text-amber-700 px-2.5 py-0.5 text-xs font-medium">At risk</span>
+              </div>
+              <div class="flex items-center gap-4 px-5 py-3 hover:bg-page">
+                <div class="size-9 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center text-sm font-semibold">DS</div>
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm font-medium truncate">Design system</p>
+                  <p class="text-xs text-ink-muted">Updated 3 days ago</p>
+                </div>
+                <span class="rounded-full bg-rose-100 text-rose-700 px-2.5 py-0.5 text-xs font-medium">Blocked</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-card bg-surface border border-line p-5 shadow-sm flex flex-col gap-4">
+            <h2 class="font-semibold">Team capacity</h2>
+            <div class="space-y-3">
+              <div>
+                <div class="flex justify-between text-xs mb-1"><span>Design</span><span class="text-ink-muted">72%</span></div>
+                <div class="h-2 rounded-full bg-page"><div class="h-2 w-3/4 rounded-full bg-primary"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs mb-1"><span>Engineering</span><span class="text-ink-muted">91%</span></div>
+                <div class="h-2 rounded-full bg-page"><div class="h-2 w-11/12 rounded-full bg-rose-500"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs mb-1"><span>Support</span><span class="text-ink-muted">45%</span></div>
+                <div class="h-2 rounded-full bg-page"><div class="h-2 w-1/2 rounded-full bg-emerald-500"></div></div>
+              </div>
+            </div>
+            <button class="mt-auto w-full rounded-md border border-line py-2 text-sm font-medium hover:bg-page">Manage team</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import * as tw from "sciterwind.js";
+    tw.live(); // reloads on rebuild while `sciterwind dev` runs; no-op otherwise
+    const themes = { "t-indigo": null, "t-emerald": "emerald", "t-rose": "rose" };
+    for (const [id, name] of Object.entries(themes))
+      document.$("#" + id).on("click", () => tw.setTheme(name));
+    document.$("#t-dark").on("click", () => tw.setDark(!tw.isDark()));
+  </script>
+</body>
+</html>

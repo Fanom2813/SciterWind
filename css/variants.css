@@ -1,0 +1,38 @@
+/* SciterWind variants: Tailwind variants re-pointed at selectors Sciter supports. */
+
+/* dark: class strategy (toggle .dark on <html> or any ancestor). The runtime can follow the OS. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Sciter-only states, usable like any Tailwind variant: expanded:rotate-90, current:bg-blue-50 ... */
+@custom-variant expanded (&:expanded);
+@custom-variant collapsed (&:collapsed);
+@custom-variant current (&:current);
+@custom-variant tab-focus (&:tab-focus);
+@custom-variant owns-focus (&:owns-focus);
+@custom-variant popup (&:popup);
+@custom-variant owns-popup (&:owns-popup);
+@custom-variant busy (&:busy);
+@custom-variant drag-over (&:drag-over);
+@custom-variant animating (&:animating);
+@custom-variant incomplete (&:incomplete);   /* img/frame whose content has not arrived (or failed) */
+@custom-variant drag-source (&:drag-source); /* element being dragged with Window.performDrag() */
+@custom-variant drop-target (&:drop-target); /* set by app code: element.state.droptarget = true */
+@custom-variant node (&:node);               /* expandable option in select|tree */
+@custom-variant focusable (&:focusable);
+@custom-variant window-root (&:window-root); /* root of a window or of a popup that got its own window */
+
+/* Sciter's native easing curves as Tailwind ease-* utilities (engine-verified): ease-quad-out, ease-quart-in-out, …
+   ease-snappy is a short-feedback default (quad-out). Sciter's bounce-in/out are swapped against the usual
+   naming and are left out; unknown easing names make a transition jump. */
+@theme {
+  --ease-quad-in: quad-in; --ease-quad-out: quad-out; --ease-quad-in-out: quad-in-out;
+  --ease-cubic-in: cubic-in; --ease-cubic-out: cubic-out; --ease-cubic-in-out: cubic-in-out;
+  --ease-quart-in: quart-in; --ease-quart-out: quart-out; --ease-quart-in-out: quart-in-out;
+  --ease-quint-in: quint-in; --ease-quint-out: quint-out; --ease-quint-in-out: quint-in-out;
+  --ease-sine-in: sine-in; --ease-sine-out: sine-out; --ease-sine-in-out: sine-in-out;
+  --ease-expo-in: expo-in; --ease-expo-out: expo-out; --ease-expo-in-out: expo-in-out;
+  --ease-circ-in: circ-in; --ease-circ-out: circ-out; --ease-circ-in-out: circ-in-out;
+  --ease-back-in: back-in; --ease-back-out: back-out; --ease-back-in-out: back-in-out;
+  --ease-elastic-in: elastic-in; --ease-elastic-out: elastic-out; --ease-elastic-in-out: elastic-in-out;
+  --ease-snappy: quad-out;
+}

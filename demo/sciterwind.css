@@ -1,0 +1,25 @@
+@import "sciterwind";
+
+@theme {
+  --color-primary: var(--color-indigo-600);
+  --color-primary-foreground: var(--color-white);
+  --color-surface: var(--color-white);
+  --color-page: var(--color-slate-50);
+  --color-ink: var(--color-slate-900);
+  --color-ink-muted: var(--color-slate-500);
+  --color-line: var(--color-slate-200);
+  --radius-card: 12px;
+}
+
+.dark {
+  --color-primary: var(--color-indigo-400);
+  --color-primary-foreground: var(--color-slate-950);
+  --color-surface: var(--color-slate-900);
+  --color-page: var(--color-slate-950);
+  --color-ink: var(--color-slate-100);
+  --color-ink-muted: var(--color-slate-400);
+  --color-line: var(--color-slate-800);
+}
+
+.theme-emerald { --color-primary: var(--color-emerald-600); }
+.theme-rose { --color-primary: var(--color-rose-600); }
