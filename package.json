@@ -30,6 +30,9 @@
     "css",
     "runtime/sciterwind.js",
     "runtime/sciterwind-jit.js",
+    "runtime/screen.js",
+    "licenses",
+    "THIRD-PARTY-NOTICES.md",
     "skills",
     "README.md"
   ],

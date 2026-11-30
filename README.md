@@ -296,3 +296,7 @@ bun run test:runtime   # runtime classes + dev live reload, end to end (one wind
 bun run test:text      # text placement vs Chrome (needs Google Chrome)
 bun run coverage       # regenerate docs/COVERAGE.md (all classes, ~20 s, one hidden window)
 ```
+
+## License
+
+MIT, see [LICENSE](LICENSE). Bundled libraries: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
