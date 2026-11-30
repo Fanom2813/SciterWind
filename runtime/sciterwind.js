@@ -15,8 +15,12 @@ const here = (file) => new URL(file, import.meta.url).href;
 // ------------------------------------------------------------------------------------------------
 // Themes
 
-/** Turn dark mode on/off (adds/removes `.dark` on <html>; SciterWind's `dark:` variant is class based). */
-export function setDark(on) { root().classList.toggle("dark", !!on); }
+/** Turn dark mode on/off (adds/removes `.dark` on <html>; SciterWind's `dark:` variant is class based).
+ *  The window's material tone follows. */
+export function setDark(on) {
+  root().classList.toggle("dark", !!on);
+  try { Window.this.ambience = on ? "dark" : "light"; } catch (e) {}
+}
 
 /** Is dark mode on? */
 export function isDark() { return root().classList.contains("dark"); }
@@ -26,8 +30,11 @@ export function systemTheme() { return Window.this.mediaVars()["system-ambience"
 
 /** Keep `.dark` in sync with the OS theme. Returns a function that stops following. */
 export function followSystemTheme() {
-  const apply = () => setDark(systemTheme() === "dark");
-  apply();
+  // Only a change of the OS theme counts: setDark() itself fires "mediachange", and focusing the window
+  // must not undo a manual choice.
+  let os = systemTheme();
+  setDark(os === "dark");
+  const apply = () => { const now = systemTheme(); if (now !== os) { os = now; setDark(now === "dark"); } };
   Window.this.on("mediachange", apply);
   Window.this.on("activate", apply);
   return () => Window.this.off(apply);
@@ -84,16 +91,25 @@ export async function live({ href, interval = 400, force = false, sources = true
     const sys = await import("@sys");
     if (sys.fs && sys.fs.watch && url.startsWith("file://")) {
       const file = decodeURIComponent(url.replace(/^file:\/\//, "").replace(/[?#].*$/, ""));
-      watcher = sys.fs.watch(file, () => reload());
+      // Merely reading a watched file raises an event on macOS (startRuntime reads tw.css, so does every
+      // page load): reload only if it was written since this page started watching.
+      const since = Date.now() / 1000;
+      // (synchronous stat: nothing may still be pending when a reload replaces the document)
+      const changed = (path, then) => { let t = Infinity; try { t = +sys.fs.sync.stat(path).st_mtime; } catch (e) {} if (t >= since) then(); };
+      watcher = sys.fs.watch(file, () => changed(file, reload));
       if (sources) {
         // Source edits (markup, scripts, other CSS) reload too, a moment later so the rebuild of tw.css lands first.
         const dir = file.replace(/[^/]*$/, "");
         const srcWatcher = sys.fs.watch(dir, (p) => {
           if (/(^|\/)\.sciterwind\/|(^|\/)tw\.css$|\.(png|jpg|gif|svg|ttf|otf|woff2?)$/.test(p) || !/\.(htm|html|js|mjs|jsx|css|json)$/.test(p)) return;
-          setTimeout(() => reload(), 150); // reload() posts the load; it never runs inside this timer
+          changed(dir + p, () => setTimeout(() => reload(), 150)); // reload() posts the load; it never runs inside this timer
         });
+        // --split: a screen's CSS can change while tw.css stays the same
+        let setWatcher = null;
+        // (only if it exists: stat returns null, not an error, and closing a watcher on a missing folder takes the engine down)
+        try { if (sys.fs.sync.stat(dir + "tw")) setWatcher = sys.fs.watch(dir + "tw/", (p) => { if (/\.css$/.test(p)) changed(dir + "tw/" + p, () => setTimeout(() => reload(), 150)); }); } catch (e) {}
         const prevClose = watcher;
-        watcher = { close() { try { prevClose.close(); } catch (e) {} try { srcWatcher.close(); } catch (e) {} } };
+        watcher = { close() { try { prevClose.close(); } catch (e) {} try { srcWatcher.close(); } catch (e) {} try { setWatcher?.close(); } catch (e) {} } };
       }
       document.on("beforeunload", () => { try { watcher.close(); } catch (e) {} });
       return { mode: "watch", file };
@@ -113,14 +129,18 @@ export async function live({ href, interval = 400, force = false, sources = true
 
 let runtime = null;
 
-/** Class names that a loaded stylesheet (tw.css) already defines. */
-async function staticClasses() {
-  const set = new Set();
+/** Adds to `set` the class names the loaded stylesheets already define: tw.css and, with --split, the
+ *  style sets attached so far. `read` remembers files, so calling again only reads new screens. */
+async function staticClasses(set, read) {
   const unescape = (s) => s.replace(/\\([0-9a-fA-F]{1,6}) ?/g, (m, h) => String.fromCodePoint(parseInt(h, 16))).replace(/\\(.)/g, "$1");
-  for (const link of document.querySelectorAll("link[rel=stylesheet]")) {
+  const files = [...document.querySelectorAll("link[rel=stylesheet]")].map((l) => [l.getAttribute("href"), true])
+    .concat([...document.querySelectorAll("[styleset]")].map((el) => [el.getAttribute("styleset").replace(/#[^#]*$/, ""), false]));
+  for (const [href, isLink] of files) {
+    if (!href || read.has(href)) continue;
+    read.add(href);
     try {
-      const text = await (await fetch(new URL(link.getAttribute("href"), location.href).href)).text();
-      if (!/Generated by SciterWind/.test(text)) continue;
+      const text = await (await fetch(new URL(href, location.href).href)).text();
+      if (isLink && !/Generated by SciterWind/.test(text)) continue;
       for (const m of text.matchAll(/\.((?:\\.|[^\s.#:[>+~,(){}])+)/g)) set.add(unescape(m[1]));
     } catch (e) {}
   }
@@ -142,7 +162,8 @@ async function staticClasses() {
 export async function startRuntime({ theme, themeUrl, interval = 300, record = true } = {}) {
   if (runtime) return runtime;
   const t0 = Date.now();
-  const [{ compileInline }, covered] = await Promise.all([import(here("sciterwind-jit.js")), staticClasses()]);
+  const covered = new Set(), sheets = new Set();
+  const [{ compileInline }] = await Promise.all([import(here("sciterwind-jit.js")), staticClasses(covered, sheets)]);
   let userCss = theme || "";
   if (!userCss && themeUrl) userCss = await (await fetch(new URL(themeUrl, location.href).href)).text();
   const input = `@import "tailwindcss/theme.css" layer(theme);\n@import "tailwindcss/utilities.css" layer(utilities);\n@import "sciterwind/variants.css";\n` +
@@ -178,6 +199,8 @@ export async function startRuntime({ theme, themeUrl, interval = 300, record = t
   }
 
   async function refresh() {
+    await staticClasses(covered, sheets); // a screen loaded since last time brings its own classes
+    covered.forEach((c) => seen.add(c));
     const fresh = new Set();
     const els = [...document.querySelectorAll("[class]")];
     for (const el of els) for (const c of (el.getAttribute("class") || "").split(/\s+/)) if (c && !seen.has(c)) fresh.add(c);

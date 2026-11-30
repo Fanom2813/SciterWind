@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createCompiler } from "../src/compile.mjs";
+import { buildSplit } from "../src/split.mjs";
 import { listFiles, scanFiles, DEFAULT_CONTENT } from "../src/scan.mjs";
 import runtimeJs from "../runtime/sciterwind.js" with { type: "text" };
 import skillMd from "../skills/sciterwind/SKILL.md" with { type: "text" };
@@ -27,6 +28,7 @@ Build options:
       --cwd DIR         project directory (default: current directory)
   -w, --watch           rebuild when sources change
   -m, --minify          minify output
+      --split ENTRY     per-screen CSS: global vars in the output, one style set per import() in tw/
       --important       mark every utility declaration !important (beats your own @set style-sets)
       --report          print classes that were translated or dropped
       --run "CMD"       (dev) start the app after the first build, e.g. --run "scapp index.htm"
@@ -45,6 +47,7 @@ function parseArgs(argv) {
     else if (a === "-w" || a === "--watch") o.watch = true;
     else if (a === "-m" || a === "--minify") o.minify = true;
     else if (a === "--important") o.important = true;
+    else if (a === "--split") o.split = next();
     else if (a === "--report") o.report = true;
     else if (a === "--json") o.json = true;
     else if (a === "--run") o.run = next();
@@ -88,19 +91,36 @@ async function build(o) {
     if (/node_modules/.test(rec)) continue;
     for (const c of (await Bun.file(path.join(cwd, rec)).text()).split(/\s+/)) if (c) candidates.add(c);
   }
+  if (o.split) {
+    const recorded = new Set();
+    for (const rec of new Bun.Glob("**/.sciterwind/runtime-classes.txt").scanSync({ cwd, dot: true })) {
+      if (!/node_modules/.test(rec)) for (const c of (await Bun.file(path.join(cwd, rec)).text()).split(/\s+/)) if (c) recorded.add(c);
+    }
+    const r = await buildSplit({ cwd, entry: o.split, output, inputCss, base: inputFile ? path.dirname(inputFile) : cwd, important: o.important, extra: recorded, exclude: [...(o.exclude || []), ...srcNot] });
+    const ms = Math.round(performance.now() - t0);
+    if (o.json) console.log(JSON.stringify({ ...r, ms }));
+    else {
+      console.log(`sciterwind: ${r.screens.length} style set(s) → ${path.relative(process.cwd(), path.join(path.dirname(output), "tw")) || "tw"}/ in ${ms} ms`);
+      for (const x of [...r.screens].sort((a, b) => b.bytes - a.bytes).slice(0, 12)) console.log(`  ${(x.bytes / 1024).toFixed(1).padStart(7)} KB  ${x.name}  (${x.files} files)`);
+      if (r.screens.length === 1) console.log("  nothing is loaded with import() or loadScreen(), so everything is in app.css");
+      if (r.unsupported.length) console.log(`sciterwind: ${r.unsupported.length} class(es) not supported in Sciter (--json lists them)`);
+    }
+    return r;
+  }
   const compiler = await createCompiler(inputCss, { base: inputFile ? path.dirname(inputFile) : cwd, important: o.important });
-  const { css, rules, rejected } = await compiler.buildSafe(candidates);
+  const { css, rules, rejected, viewport = [] } = await compiler.buildSafe(candidates);
   let out = css.replace(/^\/\*! tailwindcss[^\n]*\n/, "");
   out = HEADER + (o.minify ? minify(out) : out);
   const previous = fs.existsSync(output) ? await Bun.file(output).text() : null;
   if (previous !== out) await Bun.write(output, out); // unchanged output: no write, so no reload
   const used = rules.filter((r) => !r.dropped && /^[.:]/.test(r.selector || "") && !r.selector.startsWith(":root")).length;
   const dropped = rules.filter((r) => r.dropped && /^\./.test(r.selector || ""));
-  const summary = { files: files.length, candidates: candidates.size, rules: used, output, bytes: out.length, ms: Math.round(performance.now() - t0), changed: previous !== out, unsupported: dropped.map((r) => ({ selector: r.selector, reason: r.dropped })), rejected };
+  const summary = { files: files.length, candidates: candidates.size, rules: used, output, bytes: out.length, ms: Math.round(performance.now() - t0), changed: previous !== out, viewport, unsupported: dropped.map((r) => ({ selector: r.selector, reason: r.dropped })), rejected };
   if (o.json) console.log(JSON.stringify(summary));
   else {
     console.log(`sciterwind: ${files.length} files, ${used} rules → ${path.relative(process.cwd(), output) || output} (${(out.length / 1024).toFixed(1)} KB) in ${summary.ms} ms${summary.changed ? "" : " (unchanged)"}`);
     if (rejected.length) console.log(`sciterwind: skipped ${rejected.length} token(s) that made Tailwind emit invalid CSS: ${rejected.slice(0, 5).join(" ")}${rejected.length > 5 ? " …" : ""}`);
+    if (viewport.length) console.log(`sciterwind: ${viewport.length} class(es) use viewport units, so every resize restyles the whole page while one is on screen (prefer h-full / flex-1): ${viewport.slice(0, 6).join(" ")}${viewport.length > 6 ? " …" : ""}`);
     if (dropped.length) console.log(`sciterwind: ${dropped.length} not supported in Sciter: ${dropped.slice(0, 8).map((r) => `${r.selector} (${r.dropped})`).join(", ")}${dropped.length > 8 ? ", …" : ""}`);
     if (o.report) for (const r of rules) if (r.notes.length || r.dropped) console.log(`  ${r.dropped ? "✗" : "↻"} ${r.selector}  ${r.dropped || ""} ${r.notes.map((n) => n.replace(/^(tr|drop):/, "")).join("; ")}`);
   }

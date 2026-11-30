@@ -401,3 +401,28 @@ test("arbitrary properties that bind script (aspect/prototype/behavior) are neve
   assert.doesNotMatch(out, /prototype:|aspect:|behavior:/);
   has(out, "color: red");
 });
+
+test("min-h-screen does not use a viewport unit (it would restyle on every resize)", async () => {
+  const out = (await css("min-h-screen", "min-h-svh")).replace(/\s+/g, " ");
+  lacks(out, "100vh");
+  lacks(out, "100svh");
+  has(out, '.min-h-screen:not([class^="h-"]):not([class*=" h-"]):not([class^="size-"]):not([class*=" size-"]) { height: *; min-height: max-content');
+});
+
+test("flex-1 children follow a responsive direction switch", async () => {
+  const out = (await css("flex", "flex-col", "flex-1", "md:flex-row", "lg:flex-col")).replace(/\s+/g, " ");
+  has(out, ".flex-col:not(.md\\:flex-row) > .flex-1");
+  has(out, "@media (width < 768px) { .flex-col.md\\:flex-row > .flex-1 { height: *");
+  has(out, ".lg\\:flex-col > .flex-1 { height: *");
+});
+
+test("self-* margins follow a responsive direction switch", async () => {
+  const out = (await css("flex", "flex-col", "self-center", "md:flex-row")).replace(/\s+/g, " ");
+  has(out, ".flex-col:not(.md\\:flex-row) > .self-center { margin-left: *");
+  has(out, ".flex-col.md\\:flex-row > .self-center { margin-top: *");
+});
+
+test("two switches to the same direction: the smaller breakpoint decides", async () => {
+  const out = (await css("flex", "flex-col", "flex-1", "sm:flex-row", "md:flex-row")).replace(/\s+/g, " ");
+  has(out, ".flex-col.md\\:flex-row:not(.sm\\:flex-row) > .flex-1");
+});

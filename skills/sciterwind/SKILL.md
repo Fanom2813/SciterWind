@@ -48,6 +48,14 @@ Tokens live in `sciterwind.css` under `@theme { --color-primary: …; --radius-c
 utilities `bg-primary`, `text-primary/80`, `rounded-card`. Theme classes override tokens:
 `.dark { --color-primary: … }`, `.theme-ocean { … }`. Switch at runtime (no rebuild):
 `tw.setDark(true)`, `tw.followSystemTheme()`, `tw.setTheme("ocean")`, `tw.setTokens({"color-primary": "#a855f7"})`.
+Prefer theme variables over `dark:` utilities. `setDark()` also sets `Window.this.ambience`.
+
+## Performance (measured in the engine)
+- **No `vh`/`vw` on elements that stay on screen** (`h-screen`, `h-svh`, `w-screen`): one matched viewport unit makes every
+  window resize restyle the whole page (6 ms → 100+ ms per step). Use `h-full` or `flex-1` (body already fills the window).
+  `min-h-screen` is safe: the build turns it into `height:*`. Short-lived popups (`max-h-[80vh]` in a dialog) are fine.
+- Restyles cost stylesheet size × displayed elements: render long lists with `behavior: virtual-list`, and hide inactive
+  views with `hidden` (display:none subtrees are cheap).
 
 ## Dynamic class names
 The build only sees class names written in full somewhere in the sources. For `bg-${tone}-500`,

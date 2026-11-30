@@ -23,6 +23,18 @@ the engine result wins; those cases are marked **(docs differ)**.
 | One unparsable at-rule (e.g. range syntax in some contexts) | can invalidate the rest of that `<style>` block, so test each construct in its own block |
 | A rule matching `::before`/`::after` without `content` | Sciter **creates** the pseudo boxes (empty rows, phantom grid cells) |
 
+## Style sets, themes, file watching
+
+| Construct | Result |
+|---|---|
+| Nested set vs outer set | the inner one wins whatever the specificity (only outer `!important` beats it); outer rules still apply inside |
+| Inner `display: flex` over outer `flex-direction: column` | the inner one wins: the row layout comes back |
+| `@media` custom variables and `window-ambience` inside a set | ✅ |
+| `ui-ambience` (in Sciter's docs) | ❌ undefined here; use `system-ambience` |
+| `Window.this.ambience = "dark"` | fires `mediachange`; `system-ambience` still reports the OS |
+| Reading a file watched with `sys.fs.watch` (macOS) | raises an event |
+| `sys.fs.sync.stat(missing)` | returns `null`, no error; watching then closing a missing folder crashes the engine |
+
 ## Values
 
 | Construct | Result |
@@ -231,6 +243,7 @@ the engine result wins; those cases are marked **(docs differ)**.
 |---|---|
 | `grid-column: 1 / span N` in an N-column grid | ✅ spans all tracks. `1 / -1` makes the item vanish; an oversized `span 12` in 3 columns adds implicit tracks (the next row's cells shrink to 25px). `col-span-full`/`row-span-full` emit `1 / span N` under every `grid-cols-N`/`grid-rows-N` present. |
 | `X::marker { size:*; border-radius:inherit; box-shadow:… }` | ✅ an extra layer under the content: its shadow shows together with a ring box-shadow on the element (text input, button, textarea, div). With padding + border it covers the padding box only, so the shadow starts inside the border. `::shadow` with the same CSS painted nothing. On checkbox/radio `::marker` is the glyph (it was replaced), on number input, select and hslider the shadow did not show. Used for `shadow-*` + `ring-*` on one element. |
+| the same `::marker` layer and clicks | ❌ it hit-tests above the children and swallows every click (popover, menus, cards with `shadow-*`+`ring-*`). ✅ `hit-margin:-10000px` on the layer lets clicks through and keeps the shadow; `pointer-events:none` does not. |
 | `--x: initial | unset | none | inherit` and `--x: ;` | ❌ none of them un-define a variable: `var(--x, fallback)` then renders nothing (or keeps the inherited value), never the fallback. A fallback is used only for a variable that is undefined. Arbitrary shadows (`shadow-[… #f00]`) therefore get their colour written in, because the `*` reset defines `--tw-shadow-color`. |
 | `:incomplete` (img that failed to load), `:focusable` (button), `:window-root` (html) | ✅ match; added as variants together with `drag-source:`, `drop-target:`, `node:` (from docs, not exercised). |
 | Default scrollbars | not drawn in macOS screenshots (overlay bars), with `overflow-y: scroll` or `auto`. |
@@ -270,3 +283,29 @@ the engine result wins; those cases are marked **(docs differ)**.
 | `overflow:hidden` + `white-space:nowrap` box (truncate, line-clamp-1) in a fixed-height row (`h-7 py-2` button) | ❌ shrinks to the row's content height (10px for a 20px line), so the text hangs at the top. `min-height: max-content` keeps the line and `items-center` centres it as on the web → added to every truncate rule. |
 | Element popup windows (`el.popup`, SciterCN menus/selects) | ✅ visible to macOS `screencapture -x` about 0.5s after opening (not to SciterAgent screenshots). |
 | Native `<select>` dropdown popup | ? never appears in `screencapture`, even unstyled; `:owns-popup` and `:expanded` are set while open (an open-state ring on the select works). `<option>` takes markup; `select > caption / button / popup` are styleable. |
+
+## Round 15 (performance: `bench/`, timed with `flushPaint()`, best of N)
+
+| Case | Result |
+|---|---|
+| Window resize, no viewport units (3000 rules, breakpoints present) | ✅ about 6 ms per step: layout only |
+| Window resize while **any element matches a rule with `vw`/`vh`** (even one leaf, even through `var()` or `calc()`) | ⚠ the whole document is re-matched on every step: about 100 ms on the same page. Rules that match nothing are free. **(not in the docs)** |
+| `height: *` on a child of body | ✅ fills the window and grows with taller content; no restyle on resize |
+| `min-height: 100%` | ❌ does not resolve against body |
+| Crossing a width breakpoint | full restyle (expected) |
+| Restyle cost | grows linearly with selector branches × displayed elements; `display:none` subtrees are cheap. Per branch: plain class cheapest; `> *`, `> :not(…)` subjects, `[class*=]` and `:has()` cost more |
+
+SciterWind translates `min-height: 100vh/svh/dvh` (`min-h-screen`, `min-h-svh`) to `height: *; min-height: max-content`
+(skipped when an `h-*`/`size-*` utility is on the element) and the build lists the classes that still use viewport units.
+
+## Round 16: virtual lists and per-page styles
+
+| Probe | Result |
+|---|---|
+| `behavior: virtual-list` with a Reactor component | works when `render()` returns the rows now in the buffer; a component without that is emptied by a re-render (the first version here also crashed the SciterAgent host) |
+| SciterCN demo sidebar (107 rows) as a virtual list, best of 3 | chat/overview elements down by 214; theme toggle 327 → 254 ms (overview), 787 → 638 ms (dashboard-01); startup footprint in scapp 41 → 36 MB |
+| Page-only stylesheet (hand-pruned, 420 → 93 KB), dashboard-01, best of 2 | theme toggle 808 → 377 ms, breakpoint crossing 554 → 233 ms |
+| `@set` for per-page styles | ❌ `.dark .x` does not match when `.dark` is outside the set's host; global rules still apply inside; `style-set: name url(file.css)` did not apply in the test |
+| Correction: that virtual-list sidebar was removed | scrolling broke in real use (mixed row heights, 40-row window): up/down loop; in a scripted wheel test it stopped at row 40 without requesting more |
+| Sidebar collapse, click to first frame (SciterCN demo chat page) | about 0.34-0.8 s although the click handler returns in 2 ms; a flushPaint timing right after click() misses it, time to the next requestAnimationFrame |
+

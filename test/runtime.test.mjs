@@ -47,6 +47,7 @@ check("build: recorded runtime classes become static", /w-\\\[77px\\\]/.test(tw)
 // 3) dev mode live reload
 fs.writeFileSync(path.join(dir, "index.htm"), page(`<button id="btn" class="px-4 py-2">Go</button><h1 id="t">Title</h1>`, `import * as tw from "./sciterwind.js"; tw.live();`));
 const dev = Bun.spawn([...cli, "dev", "--cwd", dir], { stdout: "pipe", stderr: "pipe" });
+process.on("exit", () => dev.kill()); // a failed step must not leave the watcher running
 await sleep(1500);
 sciteragent("open", path.join(dir, "index.htm"), "--no-check");
 await sleep(600);

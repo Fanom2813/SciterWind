@@ -429,6 +429,14 @@ function translateDecls(rule, ctx, notes) {
         return [[p, v], ["--tw-flex-dir", v], ["--tw-col-wrap", v === "column" ? "nowrap" : "wrap"]];
       }
       if (p === "flex-wrap" && v === "wrap") { notes.push("tr:flex-wrap → nowrap inside a column (Sciter would wrap an auto-height column)"); return [[p, "var(--tw-col-wrap, wrap)"]]; }
+      // A matched viewport unit makes Sciter re-match the whole document on every window resize (engine-measured:
+      // 6ms → 100ms per resize step). `height: *` with a max-content floor is "at least the window, growing with
+      // content" without one; fullViewportMinHeight() emits it where no h-*/size-* utility owns the height.
+      if (p === "min-height" && /^100[sdl]?vh$/.test(v) && rule.selector && !/[\s>+~,]/.test(rule.selector.trim())) {
+        notes.push("tr:min-height:100vh → height:* (viewport units restyle the whole page on every resize)");
+        ctx.viewportMin?.push(rule);
+        return [["--tw-min-h", "0px"]];
+      }
       // no aspect-ratio in Sciter, but `height: width(N%)` sizes the height from the used width (fixed, %, flex *;
       // engine-verified). An explicit h-* later in the cascade still wins, as on the web.
       if (p === "aspect-ratio") {
@@ -481,11 +489,11 @@ function translateDecls(rule, ctx, notes) {
             const sel = rule.selector.trim();
             const m = { top: [["margin-bottom", "*"]], bottom: [["margin-top", "*"]], middle: [["margin-top", "*"], ["margin-bottom", "*"]] }[va];
             const nr = postcss.rule({ selector: [".flex", ".inline-flex"].map((x) => `${x}:not(.flex-col) > ${sel}`).join(", ") });
-            m.forEach(([mp, mv]) => nr.append(postcss.decl({ prop: mp, value: mv }))); nr.__generated = true;
+            m.forEach(([mp, mv]) => nr.append(postcss.decl({ prop: mp, value: mv }))); nr.__generated = true; nr.__rowChild = true;
             ctx.afterRules?.push([rule, nr]);
             const mc = { top: [["margin-right", "*"]], bottom: [["margin-left", "*"]], middle: [["margin-left", "*"], ["margin-right", "*"]] }[va];
             const nc = postcss.rule({ selector: `.flex-col > ${sel}` });
-            mc.forEach(([mp, mv]) => nc.append(postcss.decl({ prop: mp, value: mv }))); nc.__generated = true;
+            mc.forEach(([mp, mv]) => nc.append(postcss.decl({ prop: mp, value: mv }))); nc.__generated = true; nc.__colChild = true;
             ctx.afterRules?.push([nr, nc]);
           }
           return [[p, v.replace("flex-", "")], ["vertical-align", va]];
@@ -633,7 +641,7 @@ function translateDecls(rule, ctx, notes) {
   if (flexDecl && /^[1-9][\d.]*(\s|$)/.test(flexDecl.value.trim()) && rule.selector && !/[\s>+~,]/.test(rule.selector.trim())) {
     const sel = rule.selector.trim();
     const nr = postcss.rule({ selector: `.flex-col > ${sel}, .grid > ${sel}` });
-    nr.append(postcss.decl({ prop: "height", value: "*" })); nr.__generated = true;
+    nr.append(postcss.decl({ prop: "height", value: "*" })); nr.__generated = true; nr.__colChild = true;
     ctx.afterRules?.push([rule, nr]);
     notes.push("tr:growing flex item in a column → height:* (Sciter does not constrain it otherwise)");
   }
@@ -1184,6 +1192,18 @@ function filterPairs(ctx, important) {
   }
 }
 
+// min-h-screen / min-h-svh: `height: *` only where no h-*/size-* utility sets the height (Tailwind orders min-height
+// after height, so an unguarded rule would beat h-full on the same element).
+const NO_OWN_HEIGHT = ':not([class^="h-"]):not([class*=" h-"]):not([class^="size-"]):not([class*=" size-"])';
+function fullViewportMinHeight(ctx, important) {
+  for (const r of ctx.viewportMin) {
+    if (!r.parent) continue;
+    const nr = postcss.rule({ selector: onSubject(r.selector.trim(), NO_OWN_HEIGHT) }); nr.__generated = true;
+    nr.append(postcss.decl({ prop: "height", value: "*", important }), postcss.decl({ prop: "min-height", value: "max-content", important }));
+    r.after(nr);
+  }
+}
+
 // ring-N + ring-offset-M on one element: Sciter cannot compute calc(N + var(--offset)) inside a shadow,
 // so emit the combination statically for every pair present (same variant suffix, same media).
 function ringOffsets(ctx, important, log) {
@@ -1227,6 +1247,8 @@ function shadowRings(ctx, important) {
     el.append(postcss.decl({ prop: "box-shadow", value: r.value, important }));
     const mk = postcss.rule({ selector: `${sel}::marker` }); mk.__generated = true;
     mk.append(postcss.decl({ prop: "size", value: "*" }), postcss.decl({ prop: "border-radius", value: "inherit" }), postcss.decl({ prop: "box-shadow", value: s.value, important }));
+    // the layer is hit-testable and covers the whole element: without this it swallows every click on the children
+    mk.append(postcss.decl({ prop: "hit-margin", value: "-10000px" }));
     const host = sm || rm;
     if (host) host.append(el, mk);
     else { const later = s.parent.index(s.rule) > r.parent.index(r.rule) ? s.rule : r.rule; later.after(mk); later.after(el); }
@@ -1334,6 +1356,40 @@ function inlineListTokens(root) {
 const AXIS_RESET = { "content-vertical-align": "top", "content-horizontal-align": "left", "vertical-align": "baseline", "min-height": "0", "align-self": "auto",
   "margin-left": "0", "margin-right": "0", "margin-top": "0", "margin-bottom": "0", height: "auto", width: "auto" };
 
+// Some child rules are keyed on the parent's direction class (flex-1 / basis-* heights, self-* margins), which a
+// breakpoint can override. Each such rule must follow the switch: the base parent keeps it only outside the
+// breakpoint (:not + the inverse query), and a parent switching INTO that direction gains it inside.
+function columnChildren(root, switches) {
+  const children = [];
+  root.walkRules((r) => { if ((r.__colChild || r.__rowChild) && r.parent === root) children.push(r); });
+  const invert = (p) => /^\(width (>=|<) [\d.]+px\)$/.test(p) ? p.replace(/>=|</, (o) => (o === "<" ? ">=" : "<")) : null;
+  for (const r of children) {
+    const dir = r.__colChild ? "column" : "row";
+    const isBase = r.__colChild ? (p) => p === ".flex-col" : (p) => /^\.(inline-)?flex:not\(\.flex-col\)$/.test(p);
+    const parts = splitTopLevel(r.selector, ",").map((s) => {
+      const t = s.trim(), i = t.indexOf(" > ");
+      return { parent: t.slice(0, i), child: t.slice(i + 3) };
+    });
+    const keyed = parts.filter((x) => isBase(x.parent));
+    if (!keyed.length) continue;
+    const emit = (media, parent) => media.append(r.clone({ selector: [...new Set(keyed.map((x) => `${parent(x)} > ${x.child}`))].join(", ") }));
+    // switching into this direction: a column parent is any element with the class; a row one started as .flex-col
+    for (const sw of switches.filter((s) => s.dir === dir)) emit(sw.media, () => (dir === "column" ? sw.sel : `.flex-col${sw.sel}`));
+    const away = switches.filter((s) => s.dir !== dir && invert(s.media.params));
+    if (!away.length) continue;
+    const min = (s) => +(/>= ([\d.]+)/.exec(s.media.params)?.[1] ?? NaN);
+    for (const sw of away) {
+      const outside = postcss.atRule({ name: "media", params: invert(sw.media.params) });
+      // `sm:flex-row md:flex-row`: the smaller breakpoint already switched, so its own rule decides
+      const earlier = [...new Set(away.filter((o) => min(o) < min(sw)).map((o) => `:not(${o.sel})`))].join("");
+      emit(outside, (x) => `${x.parent}${sw.sel}${earlier}`);
+      r.after(outside);
+    }
+    const not = [...new Set(away.map((s) => `:not(${s.sel})`))].join("");
+    r.selector = parts.map((x) => `${x.parent}${isBase(x.parent) ? not : ""} > ${x.child}`).join(", ");
+  }
+}
+
 // md:flex-col / lg:flex-row etc.: inside the variant's @media, alignment utilities switch axis.
 // Resets of the inactive axis come first, settings of the active axis after them, so combinations
 // such as items-center + justify-center do not fight.
@@ -1345,7 +1401,9 @@ function responsiveDirection(root, align, important, gridStacks = new Set()) {
     if (!/^\.[^\s,>+~]+$/.test(sel) || gridStacks.has(r)) return; // md:grid's flex column is not a direction switch
     r.walkDecls("flex-direction", (d) => { if (d.value === "column" || d.value === "row") switches.push({ media: r.parent, sel, dir: d.value }); });
   });
-  if (!switches.length || !align.length) return;
+  if (!switches.length) return;
+  columnChildren(root, switches);
+  if (!align.length) return;
   for (const sw of switches) {
     const resets = [], sets = [];
     for (const a of align) {
@@ -1513,7 +1571,7 @@ export function translate(css, opts = {}) {
   });
 
   // rules
-  const ctxBase = { initial, theme, themeValues, viaRules: [], align: [], rings: [], offsets: [], gridRules: [], gridCols: [], afterRules: [], filters: [], shadows: [], spanFull: [], scrollSets: new Set() };
+  const ctxBase = { initial, theme, themeValues, viaRules: [], align: [], rings: [], offsets: [], gridRules: [], gridCols: [], afterRules: [], filters: [], shadows: [], spanFull: [], viewportMin: [], scrollSets: new Set() };
   root.walkRules((rule) => {
     if (rule.__generated) return;
     if (rule.parent?.type === "atrule" && rule.parent.name === "keyframes") { translateDecls(rule, ctxBase, []); return; }
@@ -1598,6 +1656,7 @@ export function translate(css, opts = {}) {
     for (const x of extra) {
       const nr = postcss.rule({ selector: x.sel.join(", ") });
       nr.__generated = true;
+      if (extraBasis[0] === x) nr.__colChild = true;
       x.decls.forEach(([p, v]) => nr.append(postcss.decl({ prop: p, value: v, important: !!opts.important })));
       anchor.after(nr); anchor = nr;
     }
@@ -1621,6 +1680,7 @@ export function translate(css, opts = {}) {
     rule.after(nr);
   }
   for (const [r, nr] of ctxBase.afterRules) if (r.parent) r.after(nr);
+  fullViewportMinHeight(ctxBase, !!opts.important);
   centerAbsolute(root, !!opts.important);
   ringOffsets(ctxBase, !!opts.important, log);
   shadowRings(ctxBase, !!opts.important);
@@ -1639,8 +1699,15 @@ export function translate(css, opts = {}) {
 
   inlineListTokens(root);
 
+  // Classes that still use a viewport unit: correct, but each matched one makes every resize restyle the whole page.
+  const viewport = new Set();
+  root.walkDecls((d) => {
+    if (d.prop.startsWith("--") || !/\d[sdl]?v(?:w|h|min|max)\b/.test(d.value) || d.parent.type !== "rule") return;
+    viewport.add(d.parent.selector.split(",")[0].trim());
+  });
+
   // remove empty at-rules
   root.walkAtRules((at) => { if (at.nodes && !at.nodes.length) at.remove(); });
 
-  return { css: root.toString(), rules: log, theme };
+  return { css: root.toString(), rules: log, theme, viewport: [...viewport] };
 }

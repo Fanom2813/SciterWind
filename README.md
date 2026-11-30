@@ -45,6 +45,51 @@ typical page builds in 30–100 ms. The demo dashboard (120 rules, preflight and
 | Vendored files | `-x "lib/**"` or `@source not "lib/vendor.js";` in sciterwind.css. `@source "../shared";` adds sources. Generated bundles (`*.min.js`, `sciterwind-jit.js`) are never scanned. A token that makes Tailwind emit invalid CSS is isolated, skipped and reported (`rejected`). |
 | Distribution | `bun run build:bin` produces `dist/sciterwind`, one executable with no `node_modules` (all CSS is embedded) |
 
+## Per-screen CSS (`--split`)
+
+Sciter re-matches every loaded rule when it restyles, so a large stylesheet makes resizing and theme
+changes slow. `sciterwind build --split main.js` ships each screen only its own CSS:
+
+```html
+<link rel="stylesheet" href="tw.css">          <!-- theme variables and keyframes only -->
+<body styleset="tw/app.css#app">               <!-- what main.js imports statically -->
+```
+
+```js
+import { Screen, syncDark } from "./tw/screen.js";   // generated
+<Screen src={__DIR__ + "pages/" + name + ".js"} />    // renders the module's default export
+```
+
+A screen's file holds only what `app.css` does not already give it. In Sciter a nested set beats an outer one
+whatever the specificity, so a shared rule is dropped from a screen only when nothing left there (or in a
+screen that loads it) would start winning over it; otherwise it is repeated. Small screens shrink a lot,
+screens with many rules of their own only a little. To ship less:
+
+- Keep the entry's imports small; `app.css` is always loaded.
+- `@source not "data.js";` for files that hold data rather than markup.
+
+Screens are discovered from `import()`, `loadScreen()` and `<Screen src>`; there is no list to keep.
+A statically imported page still works, but its CSS lands in the importer's file (the size report shows
+it). SciterCN: set `"split": "main.js"` in components.json.
+
+Limits (engine behaviour):
+- A selector inside a screen cannot depend on an element outside it. `dark:` is handled (call
+  `syncDark()` after toggling `.dark` on `<html>`); `group-*`, `peer-*` or `rtl:` whose marker is in the
+  shell do not reach into a screen.
+- Shell rules do apply inside screens, so keep the entry's imports small.
+- Class names built from pieces (`"bg-" + color`) are not found, as with Tailwind.
+- A screen mounted inside another screen is deduplicated correctly only if the build can see the load
+  (`import()`, `loadScreen()` or `<Screen src>` in the outer screen's files).
+- Components that read the window size when they mount now mount after the screen has loaded.
+
+Things to know:
+
+- A bare `import()` loads the code but attaches no CSS. Use `<Screen src>`, or `loadScreen()` and put the
+  returned `styleset` (plus `data-sw-screen`) on a wrapper element.
+- `<Screen>` lays its page out in a column, like a `flex-col` parent.
+- Anything you append to `<body>` yourself is outside the screen's styles. SciterCN's dialogs, sheets and
+  drawers handle this.
+
 ## Themes
 
 Themes work the same way as in Tailwind v4. Tokens are CSS variables declared in `@theme`, and
@@ -64,11 +109,14 @@ every utility reads them, so **changing a token re-themes the app at runtime** w
 
 ```js
 import * as tw from "sciterwind.js";
-tw.setDark(true);                              // .dark on <html>, so the dark: variant applies
-tw.followSystemTheme();                        // follow the OS (Sciter's system-ambience)
+tw.setDark(true);                              // .dark on <html> (dark: applies); window material follows
+tw.followSystemTheme();                        // follow OS theme changes; setDark() still overrides
 tw.setTheme("emerald");                        // .theme-emerald on <html>
 tw.setTokens({ "color-primary": "#a855f7" });  // live token override
 ```
+
+For fast switching, put colours in variables and use `dark:` only where a variable cannot do it. Don't
+theme with `Window.this.mediaVar()`: in a variables-only test it was about 100 times slower than the class.
 
 ## Classes built at runtime
 

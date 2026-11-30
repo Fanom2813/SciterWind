@@ -62,6 +62,9 @@
 * {
   --tw-border-style: solid;
   --tw-col-wrap: wrap;
+  --tw-delay: 0s;
+  --tw-duration: 150ms;
+  --tw-ease: cubic-bezier(0.4, 0, 0.2, 1);
   --tw-flex-dir: row;
   --tw-gradient-from: transparent;
   --tw-gradient-from-position: 0%;
@@ -69,7 +72,9 @@
   --tw-gradient-to-position: 100%;
   --tw-gradient-via: transparent;
   --tw-gradient-via-position: 50%;
+  --tw-max-h: 99999px;
   --tw-max-w: 99999px;
+  --tw-min-h: 0px;
   --tw-min-w: 0px;
   --tw-ring-color: currentcolor;
   --tw-ring-offset-color: #fff;
@@ -212,8 +217,8 @@ td, th {
 .h-2 {
   height: calc(var(--spacing) * 2);
 }
-.h-screen {
-  height: 100vh;
+.h-full {
+  height: clamp(var(--tw-min-h, 0px), 100%, var(--tw-max-h, 99999px));
 }
 .w-1\/2 {
   width: clamp(var(--tw-min-w, 0px), 50%, var(--tw-max-w, 99999px));
@@ -327,8 +332,6 @@ td, th {
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 100%;
-}
-.flex:not(.flex-col) > .truncate:not([class^="h-"]):not([class*=" h-"]):not([class*="min-h-"]):not([class*="max-h-"]):not([class^="size-"]):not([class*=" size-"]), .inline-flex:not(.flex-col) > .truncate:not([class^="h-"]):not([class*=" h-"]):not([class*="min-h-"]):not([class*="max-h-"]):not([class^="size-"]):not([class*=" size-"]), .grid > .truncate:not([class^="h-"]):not([class*=" h-"]):not([class*="min-h-"]):not([class*="max-h-"]):not([class^="size-"]):not([class*=" size-"]):not(.flex-1):not(.flex-auto):not(.flex-initial):not([class*="flex-["]):not(.grow):not([class*="grow-"]):not([class*="basis-"]), .flex-col > .truncate:not([class^="h-"]):not([class*=" h-"]):not([class*="min-h-"]):not([class*="max-h-"]):not([class^="size-"]):not([class*=" size-"]):not(.flex-1):not(.flex-auto):not(.flex-initial):not([class*="flex-["]):not(.grow):not([class*="grow-"]):not([class*="basis-"]) {
   min-height: max-content;
 }
 .flex > .truncate:not(.flex-1):not(.flex-auto):not(.flex-initial):not([class*="flex-["]):not(.grow):not([class*="grow-"]):not([class*="basis-"]):not([class^="w-"]):not([class*=" w-"]), .inline-flex > .truncate:not(.flex-1):not(.flex-auto):not(.flex-initial):not([class*="flex-["]):not(.grow):not([class*="grow-"]):not([class*="basis-"]):not([class^="w-"]):not([class*=" w-"]) {
@@ -560,13 +563,27 @@ td, th {
 .ring-2 {
   box-shadow: 0 0 0 2px var(--tw-ring-color, currentcolor);
 }
+.shadow-sm.ring-2:not([type="checkbox"]):not([type="radio"]):not([class*="ring-offset-"]) {
+  box-shadow: 0 0 0 2px var(--tw-ring-color, currentcolor);
+}
+.shadow-sm.ring-2:not([type="checkbox"]):not([type="radio"])::marker {
+  size: *;
+  border-radius: inherit;
+  box-shadow: 0 1px 2px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 1px 3px 0 var(--tw-shadow-color, rgb(0 0 0 / 0.1));
+}
+.shadow-md.ring-2:not([type="checkbox"]):not([type="radio"]):not([class*="ring-offset-"]) {
+  box-shadow: 0 0 0 2px var(--tw-ring-color, currentcolor);
+}
+.shadow-md.ring-2:not([type="checkbox"]):not([type="radio"])::marker {
+  size: *;
+  border-radius: inherit;
+  box-shadow: 0 2px 4px -2px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
+}
 .ring-indigo-600 {
   --tw-ring-color: var(--color-indigo-600);
 }
 .transition {
-  transition-property: color, background-color, border-color, opacity, box-shadow, transform;
-  transition-timing-function: var(--default-transition-timing-function);
-  transition-duration: var(--default-transition-duration);
+  transition: color var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1)) var(--tw-duration, 150ms) var(--tw-delay, 0s), background-color var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1)) var(--tw-duration, 150ms) var(--tw-delay, 0s), border-color var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1)) var(--tw-duration, 150ms) var(--tw-delay, 0s), opacity var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1)) var(--tw-duration, 150ms) var(--tw-delay, 0s), box-shadow var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1)) var(--tw-duration, 150ms) var(--tw-delay, 0s), transform var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1)) var(--tw-duration, 150ms) var(--tw-delay, 0s);
 }
 .hover\:bg-page:hover {
   background-color: var(--color-page);
